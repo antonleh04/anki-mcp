@@ -258,11 +258,15 @@ def add_notes(
 
 def search_notes(col: Collection, scope: Scope, query: str, limit: int = 20) -> dict:
     limit = max(1, min(limit, MAX_LIMIT))
-    parts = [p for p in (scope.search_clause(), f"({query.strip()})" if query.strip() else "") if p]
     try:
-        ids = col.find_notes(" ".join(parts))
+        ids = col.find_notes(query.strip())
     except SearchError as e:
         raise ValidationError(f"Invalid Anki search '{query}': {e}") from e
+    # Apply the scope as a separate filter. Joining it into the query string would let a
+    # crafted query (e.g. "x) OR (deck:*") break out of it.
+    if scope.allowed_note_types is not None:
+        allowed = set(col.find_notes(scope.search_clause()))
+        ids = [i for i in ids if i in allowed]
     ids = sorted(ids, reverse=True)  # newest first
     return {
         "total": len(ids),

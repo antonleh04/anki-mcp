@@ -157,6 +157,7 @@ def settings(tmp_path):
         sync_endpoint=None,
         allowed_note_types=None,
         public_host="",
+        allow_token_in_path=False,
         host="0.0.0.0",
         port=8000,
     )

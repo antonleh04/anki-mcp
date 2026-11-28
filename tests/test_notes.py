@@ -185,3 +185,18 @@ def test_delete(col):
     res = notes.delete_notes(col, ALL, [ids[0], ids[0]])
     assert [d["fields"]["Word"] for d in res["deleted"]] == ["casa"]
     assert col.card_count() == 2
+
+
+@pytest.mark.parametrize(
+    "query",
+    ["x) OR (deck:*", "x) OR (Front:*", "-x) OR (deck:Secret", ")", "deck:Secret", "note:Basic"],
+)
+def test_search_cannot_escape_scope(col, query):
+    notes.add_notes(col, ALL, "Basic", "Secret", [notes.NoteInput({"Front": "SECRET", "Back": "pin"})])
+    add(col, [N("ok", "fine")])
+    try:
+        res = notes.search_notes(col, Scope(frozenset({NOTE_TYPE})), query)
+    except ValidationError:
+        return  # invalid query is fine, as long as nothing leaks
+    assert all(r["note_type"] == NOTE_TYPE for r in res["results"])
+    assert res["total"] == len(res["results"])

@@ -29,6 +29,7 @@ def settings(tmp_path):
         sync_endpoint=None,
         allowed_note_types=None,
         public_host=HOST,
+        allow_token_in_path=False,
         host="0.0.0.0",
         port=8000,
     )
@@ -71,18 +72,31 @@ def test_rejects_missing_and_wrong_token(client_for):
     assert rpc(cl, "tools/list", headers=BASE).status_code == 401
     assert rpc(cl, "tools/list", headers={**BASE, "Authorization": "Bearer wrong"}).status_code == 401
     assert rpc(cl, "tools/list", headers={**BASE, "Authorization": TOKEN}).status_code == 401
-    assert rpc(cl, "tools/list", path="/mcp/wrong", headers=BASE).status_code == 404
     assert cl.get("/", headers=AUTH).status_code == 404
     assert syncer.calls == 0
 
 
-def test_accepts_header_and_secret_path(client_for):
+def test_accepts_header(client_for):
     cl, _ = client_for()
-    assert rpc(cl, "tools/list").status_code == 200
-    r = rpc(cl, "tools/list", path=f"/mcp/{TOKEN}", headers=BASE)
+    r = rpc(cl, "tools/list")
     assert r.status_code == 200
-    names = {t["name"] for t in r.json()["result"]["tools"]}
-    assert names == {"list_note_types", "add_notes", "search_notes", "update_note", "delete_notes"}
+    tools = {t["name"]: t for t in r.json()["result"]["tools"]}
+    assert set(tools) == {"list_note_types", "add_notes", "search_notes", "update_note", "delete_notes"}
+    for name in ("update_note", "delete_notes"):
+        assert tools[name]["annotations"]["destructiveHint"] is True
+    assert tools["add_notes"]["annotations"]["destructiveHint"] is False
+
+
+def test_token_in_path_is_off_by_default(client_for):
+    cl, syncer = client_for()
+    assert rpc(cl, "tools/list", path=f"/mcp/{TOKEN}", headers=BASE).status_code == 404
+    assert syncer.calls == 0
+
+
+def test_token_in_path_when_enabled(client_for):
+    cl, _ = client_for(allow_token_in_path=True)
+    assert rpc(cl, "tools/list", path=f"/mcp/{TOKEN}", headers=BASE).status_code == 200
+    assert rpc(cl, "tools/list", path="/mcp/wrong", headers=BASE).status_code == 404
 
 
 def test_host_check_only_with_public_host(client_for):

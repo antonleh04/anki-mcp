@@ -16,6 +16,7 @@ class Settings:
     sync_endpoint: str | None
     allowed_note_types: frozenset[str] | None
     public_host: str
+    allow_token_in_path: bool
     host: str
     port: int
 
@@ -26,6 +27,10 @@ class Settings:
     @property
     def lock_path(self) -> Path:
         return self.data_dir / ".collection.lock"
+
+    @property
+    def backup_dir(self) -> Path:
+        return self.data_dir / "backups"
 
     @property
     def sync_state_path(self) -> Path:
@@ -47,6 +52,7 @@ def load_settings() -> Settings:
         sync_endpoint=env.get("ANKI_SYNC_ENDPOINT", "").strip() or None,
         allowed_note_types=_list(env.get("ANKI_ALLOWED_NOTE_TYPES", "")),
         public_host=env.get("MCP_PUBLIC_HOST", "").strip(),
+        allow_token_in_path=env.get("MCP_ALLOW_TOKEN_IN_PATH", "").strip().lower() in ("1", "true", "yes"),
         host=env.get("MCP_LISTEN_HOST", "0.0.0.0"),
         port=int(env.get("MCP_LISTEN_PORT", "8000")),
     )

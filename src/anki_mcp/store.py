@@ -21,7 +21,7 @@ from anki.collection import Collection
 from anki.sync import SyncOutput
 from anki.sync_pb2 import SyncAuth
 
-from .errors import BusyError, PostSyncError, SetupError, SyncAbortedError
+from .errors import BackupError, BusyError, PostSyncError, SetupError, SyncAbortedError
 
 log = logging.getLogger(__name__)
 
@@ -116,6 +116,7 @@ class AnkiStore:
         hkey: str,
         syncer: Syncer = real_syncer,
         default_endpoint: str | None = None,
+        backup_dir: Path | None = None,
     ):
         self.collection_path = collection_path
         self.lock_path = lock_path
@@ -123,6 +124,7 @@ class AnkiStore:
         self.hkey = hkey
         self.syncer = syncer
         self.default_endpoint = default_endpoint
+        self.backup_dir = backup_dir
 
     def auth(self) -> SyncAuth:
         if not self.hkey:
@@ -154,10 +156,21 @@ class AnkiStore:
             raise SyncAbortedError(f"{FULL_SYNC_HINT} (status: {info['status']})")
         return info
 
-    def run(self, fn: Callable[[Collection], T], *, write: bool) -> tuple[T, dict]:
-        """Run fn under the lock: sync -> fn -> (if write) sync.
+    def backup(self, col: Collection) -> bool:
+        """Anki's own backup: only if the configured interval has passed (default 30 min);
+        old backups are rotated per the collection's backup settings. Returns True if created."""
+        if self.backup_dir is None:
+            return False
+        try:
+            self.backup_dir.mkdir(parents=True, exist_ok=True)
+            return col.create_backup(backup_folder=str(self.backup_dir), force=False, wait_for_completion=True)
+        except Exception as e:
+            raise BackupError(f"Backup before the change failed, nothing was changed: {e}") from e
 
-        If the first sync fails, fn is NOT executed.
+    def run(self, fn: Callable[[Collection], T], *, write: bool) -> tuple[T, dict]:
+        """Run fn under the lock: sync -> (if write) backup -> fn -> (if write) sync.
+
+        If the first sync or the backup fails, fn is NOT executed.
         """
         with collection_lock(self.lock_path):
             if not self.collection_path.exists():
@@ -165,6 +178,8 @@ class AnkiStore:
             col = Collection(str(self.collection_path))
             try:
                 sync_info: dict = {"before": self.sync(col)}
+                if write and self.backup(col):
+                    sync_info["backup_created"] = True
                 result = fn(col)
                 if write:
                     try:

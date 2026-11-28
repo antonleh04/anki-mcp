@@ -30,6 +30,8 @@ lock → open collection → normal sync → change → normal sync → close �
 - The only full sync the server ever does is the one-time **download** during setup, and
   only into an empty local copy.
 - A lock prevents parallel access to the collection, including from CLI commands.
+- Before a change, the server makes an Anki backup in `data/backups/` (at most every
+  30 minutes, rotated like in Anki desktop). If the backup fails, nothing is changed.
 
 ## Quick start
 
@@ -62,9 +64,13 @@ In claude.ai go to **Settings → Connectors → Add custom connector**:
 | Authentication | *No sign-in* |
 | Request headers | `Authorization` = `Bearer <MCP_BEARER_TOKEN>` (include the word `Bearer `) |
 
-If your account does not show *Request headers* (it is a beta feature), use the URL
-`https://anki.example.com/mcp/<MCP_BEARER_TOKEN>` instead. The token is then part of the
-URL, so make sure your reverse proxy does not log request URLs.
+If your account does not show *Request headers* (it is a beta feature), you can set
+`MCP_ALLOW_TOKEN_IN_PATH=true` and use the URL `https://anki.example.com/mcp/<MCP_BEARER_TOKEN>`
+instead. Only do this if you have to: the token is then part of the URL, and URLs end up in
+proxy logs (Caddy logs them on errors, for example).
+
+In Claude's connector settings, set `update_note` and `delete_notes` to **require approval**
+(see [Security](#security)).
 
 Connectors you add on claude.ai are also available in the Claude mobile apps. Any other MCP
 client that supports Streamable HTTP and custom headers works too.
@@ -146,6 +152,7 @@ All settings are environment variables in `.env`:
 | `MCP_PUBLIC_HOST` | Public hostname. Enables the Host header check (DNS rebinding protection). |
 | `ANKI_ALLOWED_NOTE_TYPES` | Optional comma-separated allow-list of note types |
 | `ANKI_SYNC_ENDPOINT` | Optional self-hosted sync server URL |
+| `MCP_ALLOW_TOKEN_IN_PATH` | Also accept the token as `/mcp/<token>` (default `false`) |
 | `UID` / `GID` | Build args for file ownership (default 1000) |
 
 After changing `.env`, run `docker compose up -d --force-recreate`.
@@ -173,6 +180,27 @@ docker compose stop anki-mcp
 docker compose run --rm anki-mcp download --redownload
 docker compose up -d
 ```
+
+## Security
+
+Know what you are connecting before you run this:
+
+- **The sync token (`ANKI_HKEY`) is a powerful credential.** Whoever has it can read your
+  whole AnkiWeb collection and overwrite it. This server never uploads, but someone who
+  steals the token could. It stays valid until you **change your AnkiWeb password**, so do
+  that if you think the token or the server was compromised. Keep `.env` private (`chmod 600`).
+- **The bearer token protects everything.** `setup` generates a random 256-bit token. Use the
+  `Authorization` header, not the token-in-path fallback, and serve the endpoint over HTTPS only.
+- **Prompt injection.** Your assistant reads untrusted content: photos, documents, web pages,
+  and the notes themselves. Text in that content could trick it into changing or deleting
+  notes, and those changes sync to all your devices. To limit the damage:
+  - Set `update_note` and `delete_notes` to *require approval* in your MCP client.
+  - Use `ANKI_ALLOWED_NOTE_TYPES` so the tools only see the note types they need. Without
+    it, the assistant can read your whole collection.
+  - Backups in `data/backups/` (and Anki desktop's own backups) let you restore. A
+    `.colpkg` backup can be imported in Anki desktop via *File → Import*.
+- **Data on the server.** `data/` holds a full copy of your collection. Treat the server
+  like any device that has your Anki data on it.
 
 ## Development
 

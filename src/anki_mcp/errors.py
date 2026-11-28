@@ -27,3 +27,7 @@ class SyncAbortedError(AnkiMcpError):
 
 class PostSyncError(AnkiMcpError):
     """The change was saved locally, but the sync afterwards failed."""
+
+
+class BackupError(AnkiMcpError):
+    """Backup before a change failed -> nothing was changed."""

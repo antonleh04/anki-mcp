@@ -2,8 +2,9 @@
 
 Accepted are either
   * the header `Authorization: Bearer <token>` on <mcp_path> (preferred), or
-  * the secret path <mcp_path>/<token>, rewritten internally to <mcp_path>
-    (fallback for MCP clients that cannot send custom headers).
+  * only if enabled (MCP_ALLOW_TOKEN_IN_PATH): the secret path <mcp_path>/<token>,
+    rewritten internally to <mcp_path>, for clients that cannot send custom headers.
+    Off by default because URLs end up in proxy logs and browser history.
 Everything else gets 401 / 404.
 """
 
@@ -23,7 +24,7 @@ def _eq(a: str, b: str) -> bool:
 
 
 class BearerAuthMiddleware:
-    def __init__(self, app, token: str, mcp_path: str = "/mcp"):
+    def __init__(self, app, token: str, mcp_path: str = "/mcp", allow_token_in_path: bool = False):
         if len(token) < MIN_TOKEN_LENGTH:
             raise ValueError(
                 f"MCP_BEARER_TOKEN is missing or too short (at least {MIN_TOKEN_LENGTH} characters). "
@@ -32,6 +33,7 @@ class BearerAuthMiddleware:
         self.app = app
         self.token = token
         self.mcp_path = mcp_path.rstrip("/")
+        self.allow_token_in_path = allow_token_in_path
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":  # lifespan
@@ -45,7 +47,7 @@ class BearerAuthMiddleware:
                 return await self.app(scope, receive, send)
             return await self._reject(send, 401, "unauthorized")
 
-        if path.startswith(prefix):
+        if self.allow_token_in_path and path.startswith(prefix):
             secret = path[len(prefix):].rstrip("/")
             if secret and _eq(secret, self.token):
                 scope = dict(scope, path=self.mcp_path, raw_path=self.mcp_path.encode())

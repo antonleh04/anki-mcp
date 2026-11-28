@@ -146,3 +146,29 @@ def test_parallel_calls_are_serialized(make_store):
 def test_guard_blocks_real_ankiweb(col):
     with pytest.raises(AssertionError, match="real sync server"):
         col.sync_collection(None, sync_media=False)
+
+
+def test_write_creates_backup_read_does_not(make_store, tmp_path):
+    store, _ = make_store()
+    store.backup_dir = tmp_path / "backups"
+    _, sync = store.run(lambda c: None, write=False)
+    assert "backup_created" not in sync and not store.backup_dir.exists()
+    _, sync = store.run(_add, write=True)
+    assert sync["backup_created"] is True
+    assert len(list(store.backup_dir.glob("*.colpkg"))) == 1
+    # within the minimum interval no second backup is made
+    _, sync = store.run(lambda c: None, write=True)
+    assert "backup_created" not in sync
+    assert len(list(store.backup_dir.glob("*.colpkg"))) == 1
+
+
+def test_failed_backup_aborts_write(make_store, col_path, tmp_path):
+    from anki_mcp.errors import BackupError
+
+    store, syncer = make_store()
+    blocker = tmp_path / "not-a-dir"
+    blocker.write_text("x")
+    store.backup_dir = blocker
+    with pytest.raises(BackupError, match="nothing was changed"):
+        store.run(_add, write=True)
+    assert _count(col_path) == 0 and syncer.calls == 1
