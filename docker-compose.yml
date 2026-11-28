@@ -1,0 +1,30 @@
+services:
+  anki-mcp:
+    build:
+      context: .
+      target: runtime
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./data:/data
+      # writable so that `anki-mcp setup` / `login` can store the token and hkey
+      - ./.env:/app/.env
+    ports:
+      # only reachable from the host; put a TLS reverse proxy in front (see README)
+      - "127.0.0.1:8000:8000"
+
+  # Tests run without network access, so they can never reach a real sync server.
+  test:
+    build:
+      context: .
+      target: test
+    profiles: ["test"]
+    network_mode: none
+    volumes:
+      - ./src:/app/src:ro
+      - ./tests:/app/tests:ro
+    environment:
+      PYTHONPATH: /app/src
