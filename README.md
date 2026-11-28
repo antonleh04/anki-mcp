@@ -40,7 +40,7 @@ You need Docker with Compose, a server reachable over HTTPS (see
 Anki desktop app once so AnkiWeb is up to date.
 
 ```bash
-git clone https://github.com/<you>/anki-mcp.git && cd anki-mcp
+git clone https://github.com/antonleh04/anki-mcp.git && cd anki-mcp
 mkdir -p data && cp .env.example .env      # create both first, or Docker creates root-owned dirs
 # edit .env: set MCP_PUBLIC_HOST (e.g. anki.example.com)
 

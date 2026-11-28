@@ -203,7 +203,7 @@ def setup(settings: Settings, *, out: Out = print, login_fn=login, download_fn=d
         "\nSetup complete. Next steps:\n"
         "  1. Start the server:   docker compose up -d\n"
         "  2. Add a custom connector in your MCP client, e.g. Claude:\n"
-        "       URL:     https://<your-domain>/mcp\n"
+        f"       URL:     https://{settings.public_host or '<your-domain>'}/mcp\n"
         f"       Header:  Authorization: Bearer {settings.bearer_token}\n"
     )
 

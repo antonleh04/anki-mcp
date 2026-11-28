@@ -204,6 +204,11 @@ def test_setup_generates_token_logs_in_and_downloads(settings):
     assert len(token) >= 40
     assert calls == [("login", len(token)), ("download", "HKEY")]
     assert f"Bearer {token}" in "\n".join(lines)
+    assert "https://<your-domain>/mcp" in "\n".join(lines)
+    lines.clear()
+    cli.setup(replace(settings, public_host="anki.example.com", bearer_token=token, hkey="H"),
+              out=lines.append, login_fn=fake_login, download_fn=lambda *a, **k: None)
+    assert "https://anki.example.com/mcp" in "\n".join(lines)
 
 
 def test_setup_is_idempotent(settings):
