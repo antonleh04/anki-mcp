@@ -32,7 +32,7 @@ def test_write_syncs_before_and_after(make_store, col_path):
     store, syncer = make_store()
     result, sync = store.run(_add, write=True)
     assert syncer.calls == 2
-    assert sync == {"before": {"status": "NO_CHANGES"}, "after": {"status": "NO_CHANGES"}}
+    assert sync == {"before": {"status": "ok"}, "after": {"status": "ok"}}
     assert len(result["added"]) == 1
     assert _count(col_path) == 1
 

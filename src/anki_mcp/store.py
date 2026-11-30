@@ -34,8 +34,11 @@ LOCK_TIMEOUT_SECS = 120.0
 
 _thread_lock = threading.Lock()
 
+# Anki reports what is still *required* after the call, not what was transferred:
+# a successful normal sync (changes uploaded/downloaded) also returns NO_CHANGES.
+# Reported as "ok" so it isn't misread as "nothing was synced".
 _REQUIRED_NAMES = {
-    SyncOutput.NO_CHANGES: "NO_CHANGES",
+    SyncOutput.NO_CHANGES: "ok",
     SyncOutput.NORMAL_SYNC: "NORMAL_SYNC",
     SyncOutput.FULL_SYNC: "FULL_SYNC",
     SyncOutput.FULL_DOWNLOAD: "FULL_DOWNLOAD",

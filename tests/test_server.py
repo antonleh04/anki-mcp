@@ -133,7 +133,7 @@ def test_full_workflow(client_for):
         },
     )
     assert not err and len(res["added"]) == 2, res
-    assert res["sync"]["after"]["status"] == "NO_CHANGES"
+    assert res["sync"]["after"]["status"] == "ok"
 
     err, res = call(cl, "add_notes", {"note_type": NOTE_TYPE, "deck": "Spanish::Vocab",
                                       "notes": [{"fields": {"Word": "La Casa", "Meaning": "x"}}]})
