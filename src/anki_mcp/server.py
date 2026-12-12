@@ -93,7 +93,9 @@ def create_server(store: AnkiStore, scope: Scope) -> MCPServer:
             str,
             Field(
                 description="Anki search syntax, e.g. 'deck:Spanish tag:2026-11-28', "
-                "'nc:*cancion*' (ignore accents), 'Front:*house*', 'added:7'. Empty = all notes."
+                "'nc:*cancion*' (ignore accents), 'Front:*house*', 'added:7', "
+                "'deck:Spanish is:due' (due for review, incl. overdue), 'prop:due=0' (due exactly today), "
+                "'is:new'. Empty = all notes."
             ),
         ] = "",
         limit: Annotated[int, Field(ge=1, le=200)] = 20,
